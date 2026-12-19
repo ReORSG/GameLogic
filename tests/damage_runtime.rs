@@ -149,6 +149,16 @@ fn resolved_damage_advances_identical_battles_deterministically() {
             id: 1001
         })
     ));
+    let mut finished_party = combatants.clone();
+    finished_party[1].character.hp.current_hp = 0.0;
+    let mut finished = Battle::new(&master, Mode::Arena, finished_party, 42, vec![]).unwrap();
+    let seed = finished.random_state();
+    let events = finished.pending_events().to_vec();
+    assert_eq!(finished.step().unwrap(), None);
+    assert_eq!(finished.turn_count(), 0);
+    assert_eq!(finished.random_state(), seed);
+    assert_eq!(finished.pending_events(), events);
+
     let mut battle = Battle::new(&master, Mode::Arena, combatants, 42, vec![]).unwrap();
     let mut replay = battle.clone();
     let turn = battle.step().unwrap().unwrap();

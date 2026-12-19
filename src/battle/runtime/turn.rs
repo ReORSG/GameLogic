@@ -7,17 +7,17 @@ use crate::{
 
 impl Battle<'_> {
     pub fn step(&mut self) -> Result<Option<Turn>, Error> {
+        if self.annihilated(ATTACKING_SIDE) || self.annihilated(DEFENDING_SIDE) {
+            return Ok(None);
+        }
         // Missing damage inputs must not commit a partial turn, including PRNG consumption.
         let mut next = self.clone();
         let result = next.step_inner()?;
         *self = next;
-        Ok(result)
+        Ok(Some(result))
     }
 
-    fn step_inner(&mut self) -> Result<Option<Turn>, Error> {
-        if self.annihilated(ATTACKING_SIDE) || self.annihilated(DEFENDING_SIDE) {
-            return Ok(None);
-        }
+    fn step_inner(&mut self) -> Result<Turn, Error> {
         let next_turn = self.turn.checked_add(1).ok_or(Error::ArithmeticOverflow)?;
         // Defer next-turn scheduling until the caller has evaluated victory and turn limits.
         if self.turn > 0 && (0..self.combatants.len()).any(|i| self.actable(i)) {
@@ -70,12 +70,11 @@ impl Battle<'_> {
             self.after_action_wait(actor);
         }
         self.turn = next_turn;
-        let result = Turn {
+        Ok(Turn {
             number: next_turn,
             actor,
             events: std::mem::take(&mut self.events),
-        };
-        Ok(Some(result))
+        })
     }
 
     fn end_statuses(&mut self) -> Result<(), Error> {
