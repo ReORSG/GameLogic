@@ -1,4 +1,4 @@
-use super::{
+use crate::quest::{
     Combo, Panel,
     drops::{Drops, RewardTarget},
     gauge,
@@ -116,9 +116,9 @@ fn apply_damage(
 }
 
 fn validate_hit(target_hp: &HitPoints, damage: f32) -> Result<(), Error> {
-    super::nonnegative(target_hp.current_hp, "Quest HP")?;
-    super::nonnegative(target_hp.max_hp, "Quest max HP")?;
-    super::nonnegative(damage, "Quest hit damage")?;
+    crate::quest::nonnegative(target_hp.current_hp, "Quest HP")?;
+    crate::quest::nonnegative(target_hp.max_hp, "Quest max HP")?;
+    crate::quest::nonnegative(damage, "Quest hit damage")?;
     if target_hp.current_hp > target_hp.max_hp {
         return Err(Error::InvalidValue("Quest HP"));
     }

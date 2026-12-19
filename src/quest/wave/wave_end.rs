@@ -1,4 +1,4 @@
-use super::{
+use crate::quest::{
     drops::Drops,
     placement::{EnemyObjectType, PlannedEnemy},
     queue::{Queues, Side},
@@ -167,7 +167,7 @@ pub fn break_poor_boxes(
             .position(|object| object.plan.instance_id == instance)
             .ok_or(Error::InvalidValue("Quest poor box instance"))?;
         let object = &objects[index];
-        super::nonnegative(object.hp.current_hp, "Quest object HP")?;
+        crate::quest::nonnegative(object.hp.current_hp, "Quest object HP")?;
         if object.object_type != EnemyObjectType::PoorBox
             || *object.retired_without_reward
             || indices.contains(&index)

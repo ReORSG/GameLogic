@@ -1,4 +1,4 @@
-use super::{PANEL_COUNT, Panel, gauge, skill_targets::can_use_skill};
+use crate::quest::{PANEL_COUNT, Panel, gauge, skill_targets::can_use_skill};
 use crate::{Error, model::CharacterBattle, pseudorandom::Random};
 use std::collections::VecDeque;
 
@@ -85,7 +85,7 @@ impl Queues {
         self.enemy_registration_remaining
     }
     pub fn restore_enemy_registration(&mut self, seconds: f32) -> Result<(), Error> {
-        super::nonnegative(seconds, "enemy registration timer")?;
+        crate::quest::nonnegative(seconds, "enemy registration timer")?;
         self.enemy_registration_remaining = seconds;
         Ok(())
     }
@@ -117,7 +117,7 @@ impl Queues {
                 || candidate.speed_current > 32
                 || !candidate.base_attack.is_finite()
                 || candidate.base_attack < 0.
-                || !(1..=super::placement::BOARD_SIZE).contains(&candidate.slot)
+                || !(1..=crate::quest::placement::BOARD_SIZE).contains(&candidate.slot)
                 || candidates[..index].iter().any(|prior| {
                     prior.instance_id == candidate.instance_id
                         || (prior.side == candidate.side && prior.slot == candidate.slot)
@@ -320,12 +320,12 @@ impl Queues {
         std::mem::take(&mut self.normal)
     }
 
-    pub(super) fn stop_registration(&mut self) -> VecDeque<(u32, Side)> {
+    pub(in crate::quest) fn stop_registration(&mut self) -> VecDeque<(u32, Side)> {
         self.accepting_actions = false;
         self.cancel_unstarted()
     }
 
-    pub(super) fn resume_registration(&mut self) {
+    pub(in crate::quest) fn resume_registration(&mut self) {
         self.accepting_actions = true;
     }
 
@@ -338,8 +338,8 @@ impl Queues {
 }
 
 pub fn advance_wait(remaining: f32, elapsed_seconds: f32, speed: u8) -> Result<f32, Error> {
-    super::nonnegative(remaining, "remaining wait")?;
-    super::nonnegative(elapsed_seconds, "elapsed time")?;
+    crate::quest::nonnegative(remaining, "remaining wait")?;
+    crate::quest::nonnegative(elapsed_seconds, "elapsed time")?;
     if !matches!(speed, 1 | 2 | 4) {
         return Err(Error::InvalidValue("quest speed"));
     }

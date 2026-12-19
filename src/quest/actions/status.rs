@@ -62,8 +62,8 @@ pub fn update_turn(
     let mut rng = random.clone();
     let mut updates = Vec::new();
     for (actor, character) in next.iter_mut().enumerate() {
-        super::nonnegative(character.hp.current_hp, "Quest HP")?;
-        super::nonnegative(character.hp.max_hp, "Quest max HP")?;
+        crate::quest::nonnegative(character.hp.current_hp, "Quest HP")?;
+        crate::quest::nonnegative(character.hp.max_hp, "Quest max HP")?;
         if character.hp.current_hp > character.hp.max_hp {
             return Err(Error::InvalidValue("Quest HP"));
         }
@@ -144,7 +144,7 @@ pub fn resolve_poison(
     {
         return Ok(None);
     }
-    super::nonnegative(character.hp.current_hp, "Quest HP")?;
+    crate::quest::nonnegative(character.hp.current_hp, "Quest HP")?;
     if character.hp.current_hp == 0.0 {
         return Ok(None);
     }

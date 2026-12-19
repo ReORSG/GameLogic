@@ -1,4 +1,4 @@
-use super::{PANEL_COUNT, Panel};
+use crate::quest::{PANEL_COUNT, Panel};
 use crate::{Error, pseudorandom::Random};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -96,7 +96,7 @@ impl Placement {
     }
 }
 
-pub(super) fn validate_enemy(enemy: &Enemy) -> Result<(), Error> {
+pub(in crate::quest) fn validate_enemy(enemy: &Enemy) -> Result<(), Error> {
     if enemy.bosstype > 3
         || (enemy.bosstype != 0 && !enemy.drop.values().any(|drop| drop.probability > 0.0))
     {
@@ -106,8 +106,8 @@ pub(super) fn validate_enemy(enemy: &Enemy) -> Result<(), Error> {
         return Err(Error::InvalidValue("zero OfflineItemID"));
     }
     for item in enemy.drop.values() {
-        super::rate(item.probability)?;
-        if !(1..=super::MAX_DROP_AMOUNT).contains(&item.count) {
+        crate::quest::rate(item.probability)?;
+        if !(1..=crate::quest::MAX_DROP_AMOUNT).contains(&item.count) {
             return Err(Error::InvalidValue("drop count"));
         }
     }

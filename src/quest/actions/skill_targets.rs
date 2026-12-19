@@ -58,7 +58,7 @@ impl EffectCandidates<'_> {
     }
 }
 
-pub(super) fn can_use_skill(actor: &CharacterBattle, actable: bool) -> bool {
+pub(in crate::quest) fn can_use_skill(actor: &CharacterBattle, actable: bool) -> bool {
     actable
         && actor.hp.current_hp > 0.0
         && !status_abnormality::contains(actor, StatusAbnormalityID::Silence)

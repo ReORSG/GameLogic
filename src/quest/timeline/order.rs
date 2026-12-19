@@ -33,7 +33,7 @@ impl Timing {
         })
     }
     pub fn set(&mut self, seconds: f32) -> Result<(), Error> {
-        super::nonnegative(seconds, "Quest wait")?;
+        crate::quest::nonnegative(seconds, "Quest wait")?;
         self.remaining = seconds;
         self.maximum = seconds;
         Ok(())
@@ -47,8 +47,8 @@ impl Timing {
         enemy: bool,
         base_attack: f32,
     ) -> Result<(), Error> {
-        let next = super::queue::advance_wait(self.remaining, seconds, multiplier)?;
-        super::nonnegative(base_attack, "base attack")?;
+        let next = crate::quest::queue::advance_wait(self.remaining, seconds, multiplier)?;
+        crate::quest::nonnegative(base_attack, "base attack")?;
         if play && self.enabled && !coma && (!enemy || base_attack > 0.) {
             self.remaining = next;
             if !enemy && next == 0. {
@@ -77,7 +77,7 @@ pub fn initialize(
     }
     for actor in actors.iter() {
         for value in [actor.attack, actor.defense, actor.base_attack] {
-            super::nonnegative(value, "Quest stat")?;
+            crate::quest::nonnegative(value, "Quest stat")?;
         }
         if actor.timing.speed_current > 32 || !(actor.attack + actor.defense).is_finite() {
             return Err(Error::InvalidValue("Quest order input"));
@@ -121,7 +121,7 @@ pub fn initialize_wave<'a>(
         ));
     }
     for actor in allies.iter().chain(enemies.iter()) {
-        super::nonnegative(actor.hp, "Quest current HP")?;
+        crate::quest::nonnegative(actor.hp, "Quest current HP")?;
     }
     let mut eligible: Vec<_> = allies
         .iter_mut()
@@ -157,7 +157,7 @@ pub fn rewait(
     base_attack: f32,
     random: &mut Random,
 ) -> Result<f32, Error> {
-    super::nonnegative(base_attack, "base attack")?;
+    crate::quest::nonnegative(base_attack, "base attack")?;
     if speed > 32 {
         return Err(Error::InvalidValue("Quest speed"));
     }

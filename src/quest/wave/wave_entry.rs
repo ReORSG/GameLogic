@@ -1,4 +1,4 @@
-use super::{
+use crate::quest::{
     drops::{Drops, StartingEnemy},
     order::{InitialActor, Timing, WaveActor, initialize_wave},
     placement::{BOARD_SIZE, EnemyObjectType, PlannedEnemy},

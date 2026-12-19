@@ -1,4 +1,4 @@
-use super::{
+use crate::quest::{
     Combo, Panel,
     queue::{PANEL_GAUGE, SKILL_ONE_GAUGE, SKILL_TWO_GAUGE, Side},
 };
@@ -80,7 +80,7 @@ pub fn begin_enemy_action(
     Ok(skill)
 }
 
-pub(super) fn select(
+pub(in crate::quest) fn select(
     actor: &CharacterBattle,
     gauge: u16,
     mut eligible: impl FnMut(u32) -> Result<bool, Error>,
@@ -100,7 +100,7 @@ pub(super) fn select(
     }
 }
 
-pub(super) fn matches_reservation(
+pub(in crate::quest) fn matches_reservation(
     actor: &CharacterBattle,
     gauge: u16,
     skill: Skill,
@@ -113,7 +113,7 @@ pub(super) fn matches_reservation(
         })
 }
 
-pub(super) fn commit_reserved_skill(
+pub(in crate::quest) fn commit_reserved_skill(
     actor: &mut CharacterBattle,
     gauge: &mut u16,
     skill: Skill,
