@@ -41,39 +41,78 @@ pub fn modifier(
     parameter: Parameter,
     context: EffectContext,
 ) -> f32 {
-    let values = effects
+    modifiers(effects, &[parameter], context)
+}
+pub fn modifiers(
+    effects: &[TacticsActiveEffectState],
+    parameters: &[Parameter],
+    context: EffectContext,
+) -> f32 {
+    integrate(
+        modifier_values(effects, parameters, context),
+        parameters == [Parameter::Speed],
+    )
+}
+fn modifier_values<'a>(
+    effects: &'a [TacticsActiveEffectState],
+    parameters: &'a [Parameter],
+    context: EffectContext,
+) -> impl Iterator<Item = (Series, f32)> + 'a {
+    effects
         .iter()
-        .filter(|e| context.applicable(e))
-        .filter_map(|e| {
-            if e.effect_id != TacticsEffectID::BattleSpecial {
-                return (normal_parameter(e.effect_id) == Some(parameter))
-                    .then_some((Series::Effect(e.effect_id), e.effect_value));
-            }
-            let s = &e.battle_special;
-            if !context.triggered(s.trigger) {
-                return None;
-            }
-            if !context.numbered_castle_break
-                && ((parameter == Parameter::CastleBreakScore
-                    && matches!(
-                        s.special_type,
-                        TacticsBattleSpecialType::ExDrive | TacticsBattleSpecialType::Slasher
-                    ))
-                    || parameter == Parameter::CastleBreakScoreLimit)
-            {
-                return None;
-            }
-            let value = if parameter == Parameter::BattleScore
-                && s.special_type == TacticsBattleSpecialType::Exterlize
-            {
-                // EXTERLIZE uses the current successful sortie's incremented attack count.
-                Some(context.attack_count as f32 * s.parameters.attack_count_score)
-            } else {
-                parameter.special(s)
-            }?;
-            Some((Series::Special(s.special_type), value))
-        });
-    integrate(values, parameter == Parameter::Speed)
+        .filter(move |e| context.applicable(e))
+        .flat_map(move |e| {
+            parameters
+                .iter()
+                .filter_map(move |&parameter| modifier_value(e, parameter, context))
+        })
+}
+fn modifier_value(
+    e: &TacticsActiveEffectState,
+    parameter: Parameter,
+    context: EffectContext,
+) -> Option<(Series, f32)> {
+    if e.effect_id != TacticsEffectID::BattleSpecial {
+        return (normal_parameter(e.effect_id) == Some(parameter))
+            .then_some((Series::Effect(e.effect_id), e.effect_value));
+    }
+    let s = &e.battle_special;
+    if !context.triggered(s.trigger) {
+        return None;
+    }
+    if !context.numbered_castle_break
+        && ((parameter == Parameter::CastleBreakScore
+            && matches!(
+                s.special_type,
+                TacticsBattleSpecialType::ExDrive | TacticsBattleSpecialType::Slasher
+            ))
+            || parameter == Parameter::CastleBreakScoreLimit)
+    {
+        return None;
+    }
+    let value = if parameter == Parameter::BattleScore
+        && s.special_type == TacticsBattleSpecialType::Exterlize
+    {
+        // EXTERLIZE uses the current successful sortie's incremented attack count.
+        Some(context.attack_count as f32 * s.parameters.attack_count_score)
+    } else {
+        parameter.special(s)
+    }?;
+    Some((Series::Special(s.special_type), value))
+}
+
+pub fn score_limit_modifier(effects: &[TacticsActiveEffectState], context: EffectContext) -> f32 {
+    let ordinary: f32 = effects
+        .iter()
+        .filter(|e| context.applicable(e) && e.effect_id == TacticsEffectID::ScoreLimitCorrection)
+        .map(|e| e.effect_value)
+        .sum();
+    let special = integrate(
+        modifier_values(effects, &[Parameter::CastleBreakScoreLimit], context)
+            .filter(|(series, _)| matches!(series, Series::Special(_))),
+        false,
+    );
+    ordinary + special
 }
 
 fn normal_parameter(effect: TacticsEffectID) -> Option<Parameter> {

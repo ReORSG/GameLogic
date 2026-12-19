@@ -14,7 +14,10 @@ pub use source_codes::special_effect_codes;
 mod usage;
 mod validation;
 use crate::{Error, model::*, pseudorandom::Random};
-pub use evaluation::{EffectContext, modifier, prevents_assault, recovery, selection_weight};
+pub use evaluation::{
+    EffectContext, modifier, modifiers, prevents_assault, recovery, score_limit_modifier,
+    selection_weight,
+};
 pub use parameter::Parameter;
 use std::collections::BTreeMap;
 pub use usage::{PartyResources, UseContext, UseResult, apply_immediate, use_tactics};
