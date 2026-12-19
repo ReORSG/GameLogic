@@ -375,6 +375,9 @@ impl Battle<'_> {
             status,
             enhanced_poison,
         );
+        if status == StatusAbnormalityID::Poison {
+            self.poison_source_side[target] = Some(self.combatants[actor].side);
+        }
         self.events.push(Event::Status {
             actor,
             target,

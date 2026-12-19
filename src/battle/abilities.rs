@@ -355,6 +355,13 @@ impl Battle<'_> {
             damage
         };
         self.combatants[target].character.hp.damage(damage);
+        if self.combatants[actor].side != self.combatants[target].side {
+            self.record_hp_loss(
+                self.combatants[actor].side,
+                hp,
+                self.combatants[target].character.hp.current_hp,
+            );
+        }
         self.events.push(Event::Damage {
             actor,
             target,

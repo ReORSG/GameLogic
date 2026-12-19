@@ -95,6 +95,8 @@ pub struct Battle<'a> {
     pub(super) skill_reaction_used_effects: Vec<std::collections::BTreeSet<AbilityEffectID>>,
     pub(super) death_processed: Vec<bool>,
     special_skills: Vec<special_skills::SpecialSkills>,
+    inflicted_hp_loss: [Option<u64>; 2],
+    poison_source_side: Vec<Option<u8>>,
 }
 
 impl<'a> Battle<'a> {
@@ -139,6 +141,8 @@ impl<'a> Battle<'a> {
             skill_reaction_used_effects: vec![Default::default(); count],
             death_processed: vec![false; count],
             special_skills,
+            inflicted_hp_loss: [Some(0); 2],
+            poison_source_side: vec![None; count],
         };
         for c in &mut battle.combatants {
             c.character.skill_state.activation_count = 0;
@@ -157,6 +161,24 @@ impl<'a> Battle<'a> {
         Ok(battle)
     }
 
+    pub fn inflicted_hp_loss(&self, side: u8) -> Result<u64, Error> {
+        self.inflicted_hp_loss
+            .get(usize::from(side))
+            .ok_or(Error::InvalidValue("battle side"))?
+            .ok_or(Error::ArithmeticOverflow)
+    }
+    fn record_hp_loss(&mut self, side: u8, before: f32, after: f32) {
+        // Per-hit score contribution = trunc(max(0, HP_before - HP_after)).
+        let loss = (before - after).max(0.0).trunc();
+        let total = &mut self.inflicted_hp_loss[usize::from(side)];
+        *total = total.and_then(|total| {
+            if loss.is_finite() && loss < u64::MAX as f32 {
+                total.checked_add(loss as u64)
+            } else {
+                None
+            }
+        });
+    }
     pub fn combatants(&self) -> &[Combatant] {
         &self.combatants
     }
@@ -277,8 +299,14 @@ impl<'a> Battle<'a> {
             if !self.alive(i) {
                 continue;
             }
+            let hp_before = self.combatants[i].character.hp.current_hp;
             if status_abnormality::end_turn(&mut self.combatants[i].character, &mut self.random)? {
                 self.wait[i] += self.speed(i);
+            }
+            if let Some(side) = self.poison_source_side[i]
+                && side != self.combatants[i].side
+            {
+                self.record_hp_loss(side, hp_before, self.combatants[i].character.hp.current_hp);
             }
             // Poison deaths do not activate incapacitation abilities.
             if !self.alive(i) {

@@ -326,6 +326,7 @@ impl Battle<'_> {
                     .character
                     .status_abnormalities
                     .retain(|s| s.status_id != StatusAbnormalityID::Poison);
+                self.poison_source_side[target] = None;
                 if self.alive(target) {
                     self.death_processed[target] = false;
                 }
