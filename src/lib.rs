@@ -5,6 +5,7 @@
 pub mod ability;
 pub mod battle;
 pub mod data;
+pub mod guild_battle;
 #[cfg(feature = "master-source")]
 pub mod master_source;
 pub mod party;
