@@ -3,15 +3,32 @@
 use std::collections::BTreeSet;
 use unicode_normalization::UnicodeNormalization;
 
+#[cfg(feature = "forbidden-word-source")]
+mod source;
+#[cfg(feature = "forbidden-word-source")]
+pub use source::{Source, SourceError};
+
+#[cfg_attr(
+    feature = "forbidden-word-source",
+    derive(serde::Deserialize, serde::Serialize)
+)]
+#[cfg_attr(feature = "forbidden-word-source", serde(rename_all = "snake_case"))]
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum Scope {
     PlayerName,
     Chat,
 }
 
+#[derive(Clone, Eq, PartialEq)]
+#[cfg_attr(
+    feature = "forbidden-word-source",
+    derive(serde::Deserialize, serde::Serialize)
+)]
+#[cfg_attr(feature = "forbidden-word-source", serde(deny_unknown_fields))]
 pub struct Rule<Id> {
     pub id: Id,
     pub word: String,
+    #[cfg_attr(feature = "forbidden-word-source", serde(rename = "targets"))]
     pub scopes: Vec<Scope>,
 }
 
@@ -38,7 +55,7 @@ impl<Id: Clone + Ord> Dictionary<Id> {
         let mut normalized = Vec::with_capacity(rules.len());
         for rule in rules {
             let word: String = rule.word.nfkc().collect();
-            if word.is_empty() {
+            if word.trim().is_empty() {
                 return Err(ValidationError::EmptyWord {
                     id: rule.id.clone(),
                 });
