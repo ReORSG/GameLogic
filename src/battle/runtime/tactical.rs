@@ -1,0 +1,122 @@
+use super::{Battle, Mode};
+use crate::{
+    model::*,
+    tactics::{self, Series},
+};
+
+#[derive(Clone, Copy)]
+pub(super) enum Stat {
+    Attack,
+    Defense,
+    Speed,
+    SkillRate,
+}
+
+impl Battle<'_> {
+    pub(super) fn applies(&self, i: usize, effect: &tactics::packed::BattleEffect) -> bool {
+        self.mode == Mode::GuildBattle && self.combatants[i].side == effect.side
+    }
+
+    pub(super) fn trigger_active(&self, i: usize, trigger: TacticsBattleSpecialTrigger) -> bool {
+        matches!(
+            trigger,
+            TacticsBattleSpecialTrigger::None | TacticsBattleSpecialTrigger::Battle
+        ) || (trigger == TacticsBattleSpecialTrigger::Interception
+            && self.combatants[i].side == super::DEFENDING_SIDE)
+    }
+
+    pub(super) fn tactics_correction(&self, i: usize, stat: Stat) -> f32 {
+        let normal = match stat {
+            Stat::Attack => Some(TacticsEffectID::AttackCorrection),
+            Stat::Defense => Some(TacticsEffectID::DefenseCorrection),
+            Stat::Speed => Some(TacticsEffectID::SpeedCorrection),
+            Stat::SkillRate => None,
+        };
+        let values = self
+            .effects
+            .iter()
+            .filter(|e| self.applies(i, e))
+            .filter_map(|e| {
+                if Some(e.effect_id) == normal {
+                    return Some((Series::Effect(e.effect_id), e.effect_value));
+                }
+                if e.effect_id == TacticsEffectID::BattleSpecial
+                    && self.trigger_active(i, e.battle_special.trigger)
+                {
+                    let parameter = match stat {
+                        Stat::Attack => tactics::Parameter::Attack,
+                        Stat::Defense => tactics::Parameter::Defense,
+                        Stat::Speed => tactics::Parameter::Speed,
+                        Stat::SkillRate => tactics::Parameter::SkillActivationRate,
+                    };
+                    return parameter
+                        .special(&e.battle_special)
+                        .map(|v| (Series::Special(e.battle_special.special_type), v));
+                }
+                None
+            });
+        tactics::integrate(values, matches!(stat, Stat::Speed))
+    }
+
+    pub(super) fn has_special(&self, i: usize, special: TacticsBattleSpecialType) -> bool {
+        self.effects.iter().any(|e| {
+            e.effect_id == TacticsEffectID::BattleSpecial
+                && tactics::special_series(e.battle_special.special_type)
+                    == tactics::special_series(special)
+                && self.applies(i, e)
+                && self.trigger_active(i, e.battle_special.trigger)
+        })
+    }
+
+    pub(super) fn erase(&mut self, target: usize) -> bool {
+        let indices: Vec<_> = self
+            .effects
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                e.effect_id == TacticsEffectID::BattleSpecial
+                    && e.battle_special.special_type == TacticsBattleSpecialType::Erase
+                    && !e.erase_consumed
+                    && self.applies(target, e)
+                    && self.trigger_active(target, e.battle_special.trigger)
+            })
+            .map(|(i, _)| i)
+            .collect();
+        for &i in &indices {
+            self.effects[i].erase_consumed = true;
+        }
+        !indices.is_empty()
+    }
+
+    pub(super) fn stat(&self, i: usize, attack: bool) -> f32 {
+        let c = &self.combatants[i];
+        let buffs = &c.character.buff_debuff_effect;
+        let (base, formation, buff) = if attack {
+            (
+                c.character.attack,
+                c.formation.attack,
+                buffs.attack_buff - buffs.attack_debuff,
+            )
+        } else {
+            (
+                c.character.defense,
+                c.formation.defense,
+                buffs.defense_buff - buffs.defense_debuff,
+            )
+        };
+        let mut ally_correction = 0.0;
+        for (slot, state) in c.character.ability_states.iter().enumerate() {
+            let master = self.ability(i, slot);
+            if master.effect_id != AbilityEffectID::IncapacitatedAllyCountStatCorrection {
+                continue;
+            }
+            if let Some(AbilityMasterDataEffectData::StatCorrection(data)) = &master.effect_data {
+                // Accumulated KO correction = confirmed event count * per-event correction.
+                ally_correction += state.ally_ko_stack_count as f32
+                    * if attack { data.attack } else { data.defense };
+            }
+        }
+        let tactics = self.tactics_correction(i, if attack { Stat::Attack } else { Stat::Defense });
+        super::damage::effective_stat(base, formation, buff, ally_correction, tactics)
+    }
+}
