@@ -19,6 +19,17 @@ pub enum Scope {
     Chat,
 }
 
+impl Scope {
+    const ALL: [Self; 2] = [Self::PlayerName, Self::Chat];
+
+    fn index(self) -> usize {
+        match self {
+            Self::PlayerName => 0,
+            Self::Chat => 1,
+        }
+    }
+}
+
 #[derive(Clone, Eq, PartialEq)]
 #[cfg_attr(
     feature = "forbidden-word-source",
@@ -46,7 +57,7 @@ pub struct Dictionary<Id> {
 struct NormalizedRule<Id> {
     id: Id,
     word: String,
-    scopes: BTreeSet<Scope>,
+    scopes: [bool; Scope::ALL.len()],
 }
 
 impl<Id: Clone + Ord> Dictionary<Id> {
@@ -68,14 +79,14 @@ impl<Id: Clone + Ord> Dictionary<Id> {
             normalized.push(NormalizedRule {
                 id: rule.id.clone(),
                 word,
-                scopes: rule.scopes.iter().copied().collect(),
+                scopes: Scope::ALL.map(|scope| rule.scopes.contains(&scope)),
             });
         }
         normalized.sort_unstable_by(|left, right| left.id.cmp(&right.id));
         let mut terms = BTreeSet::new();
         for rule in &normalized {
-            for &scope in &rule.scopes {
-                if !terms.insert((rule.word.as_str(), scope)) {
+            for scope in Scope::ALL {
+                if rule.scopes[scope.index()] && !terms.insert((rule.word.as_str(), scope)) {
                     return Err(ValidationError::DuplicateWord {
                         id: rule.id.clone(),
                         scope,
@@ -93,7 +104,7 @@ impl<Id> Dictionary<Id> {
         let normalized: String = input.nfkc().collect();
         self.rules
             .iter()
-            .find(|rule| rule.scopes.contains(&scope) && normalized.contains(&rule.word))
+            .find(|rule| rule.scopes[scope.index()] && normalized.contains(&rule.word))
             .map(|rule| &rule.id)
     }
 }
